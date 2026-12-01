@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'app_storage.dart';
 import 'board_theme.dart';
 import 'game_engine.dart';
-import 'home_screen.dart';
-import 'system_guard.dart';
+import 'utils/board_screen_guard.dart';
 
 /// The playable 2048 board.
 ///
@@ -23,7 +22,7 @@ class GameBoardScreen extends StatefulWidget {
 }
 
 class _GameBoardScreenState extends State<GameBoardScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, BoardScreenGuard<GameBoardScreen> {
   static const Duration _slideDuration = Duration(milliseconds: 110);
 
   final GameEngine _engine = GameEngine();
@@ -40,7 +39,6 @@ class _GameBoardScreenState extends State<GameBoardScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _theme = currentBoardTheme.value;
     currentBoardTheme.addListener(_onThemeChanged);
 
@@ -52,34 +50,12 @@ class _GameBoardScreenState extends State<GameBoardScreen>
     } else {
       _loadSavedOrStartNew();
     }
-
-    // When the screen is already in front (e.g. entered straight from a shake
-    // or the dot trigger), drop the secure window right away.
-    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      _scheduleSecureOff();
-    }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     currentBoardTheme.removeListener(_onThemeChanged);
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Coming back to the front (unlock, home-button return) clears the secure
-    // window shortly after, so the board view is normal again.
-    if (state == AppLifecycleState.resumed) {
-      _scheduleSecureOff();
-    }
-  }
-
-  void _scheduleSecureOff() {
-    Future<void>.delayed(const Duration(milliseconds: 350), () {
-      if (mounted) SystemGuard.disableSecure();
-    });
   }
 
   /// Raises the stored best score and game counter for a quick-switch board.
@@ -266,30 +242,10 @@ class _GameBoardScreenState extends State<GameBoardScreen>
 
   // ------------------------------------------------------------------- ui
 
-  /// Handles both the app-bar back button and the system back gesture.
-  ///
-  /// After a quick-switch launch the stack holds only this screen, so there is
-  /// nothing to pop; in that case we swap this route for the home screen
-  /// instead of leaving a blank/black window behind.
-  void _handleBack() {
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    } else {
-      navigator.pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: Navigator.of(context).canPop(),
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _handleBack();
-      },
-      child: Scaffold(
+    return guardBoard(
+      Scaffold(
         backgroundColor: _theme.pageBackground,
         appBar: AppBar(
           backgroundColor: _theme.boardBackground,
@@ -297,7 +253,7 @@ class _GameBoardScreenState extends State<GameBoardScreen>
           elevation: 0,
           leading: IconButton(
             tooltip: 'Back',
-            onPressed: _handleBack,
+            onPressed: handleBoardBack,
             icon: const Icon(Icons.arrow_back_rounded),
           ),
           title: Text(

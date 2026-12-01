@@ -28,6 +28,10 @@ class AppStorage {
   static const String _kBestScore = 'bestScore';
   static const String _kGamesPlayed = 'gamesPlayed';
   static const String _kThemeName = 'boardThemeName';
+  static const String _kBlockBlastBest = 'blockBlastBestScore';
+  static const String _kBlockBlastGames = 'blockBlastGamesPlayed';
+  static const String _kWaterSortLevel = 'waterSortLevel';
+  static const String _kMinesweeperBest = 'minesweeperBestTime';
   static const String _kBoard = 'savedBoardCsv';
   static const String _kGameScore = 'savedScore';
   static const String _kGameWon = 'savedReachedWin';
@@ -53,6 +57,43 @@ class AppStorage {
     final prefs = await _prefs;
     await prefs.setInt(_kGamesPlayed, (prefs.getInt(_kGamesPlayed) ?? 0) + 1);
   }
+
+  // ------------------------------------------------------- Block Blast stats
+
+  static Future<int> readBlockBlastBest() async =>
+      (await _prefs).getInt(_kBlockBlastBest) ?? 0;
+
+  static Future<void> saveBlockBlastBest(int best) async =>
+      (await _prefs).setInt(_kBlockBlastBest, best);
+
+  static Future<int> readBlockBlastGames() async =>
+      (await _prefs).getInt(_kBlockBlastGames) ?? 0;
+
+  /// Counts one more started Block Blast game.
+  static Future<void> bumpBlockBlastGames() async {
+    final prefs = await _prefs;
+    await prefs.setInt(
+      _kBlockBlastGames,
+      (prefs.getInt(_kBlockBlastGames) ?? 0) + 1,
+    );
+  }
+
+  // ------------------------------------------------------ Water Sort progress
+
+  static Future<int> readWaterSortLevel() async =>
+      (await _prefs).getInt(_kWaterSortLevel) ?? 1;
+
+  static Future<void> saveWaterSortLevel(int level) async =>
+      (await _prefs).setInt(_kWaterSortLevel, level);
+
+  // --------------------------------------------------- Minesweeper best time
+
+  /// Best (lowest) winning time in seconds, or `0` when no game was cleared.
+  static Future<int> readMinesweeperBest() async =>
+      (await _prefs).getInt(_kMinesweeperBest) ?? 0;
+
+  static Future<void> saveMinesweeperBest(int seconds) async =>
+      (await _prefs).setInt(_kMinesweeperBest, seconds);
 
   static Future<String?> readThemeName() async =>
       (await _prefs).getString(_kThemeName);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'app_storage.dart';
+import 'games/quick_switch_launcher.dart';
 import 'storage/portal_prefs.dart';
 import 'system_guard.dart';
 
@@ -371,6 +372,36 @@ class _QuickSwitchSettingsScreenState extends State<QuickSwitchSettingsScreen> {
                           },
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _sectionTitle('Quick-switch game'),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                      child: DropdownButtonFormField<String>(
+                        initialValue: prefs.quickSwitchGame,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Quick-Switch Game',
+                          helperText: 'The game that opens on instant exit.',
+                          border: InputBorder.none,
+                        ),
+                        items: PortalPrefs.quickSwitchGameOptions
+                            .map(
+                              (key) => DropdownMenuItem<String>(
+                                value: key,
+                                child: Text(quickSwitchGameLabels[key] ?? key),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => prefs.quickSwitchGame = value);
+                          unawaited(_commit());
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),

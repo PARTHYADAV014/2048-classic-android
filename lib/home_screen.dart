@@ -4,10 +4,13 @@ import 'package:share_plus/share_plus.dart';
 import 'app_storage.dart';
 import 'board_theme.dart';
 import 'game_board_screen.dart';
+import 'games/block_blast_screen.dart';
+import 'games/minesweeper_screen.dart';
+import 'games/water_sort_screen.dart';
 import 'portal_view.dart';
 import 'tips_viewer_screen.dart';
 
-/// Home screen: search field, best score, theme picker, play and share.
+/// Home screen: access search field, arcade grid, theme picker and share.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -21,6 +24,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _accessPin = AppStorage.defaultAccessPin;
   String _query = '';
   int _best = 0;
+  int _blockBlastBest = 0;
+  int _waterSortLevel = 1;
+  int _minesweeperBest = 0;
   bool _hasSavedGame = false;
   BoardTheme _theme = currentBoardTheme.value;
 
@@ -42,8 +48,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Re-read the pin whenever the screen comes back to the front, so a pin
-    // change applies immediately without restarting the app.
+    // Re-read the pin and stats whenever the screen comes back to the front, so
+    // a pin change or a finished game applies immediately.
     if (state == AppLifecycleState.resumed) {
       _refresh();
     }
@@ -56,6 +62,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     final pin = await AppStorage.readAccessPin();
     final best = await AppStorage.readBestScore();
+    final blockBest = await AppStorage.readBlockBlastBest();
+    final waterLevel = await AppStorage.readWaterSortLevel();
+    final mineBest = await AppStorage.readMinesweeperBest();
     final savedGame = await AppStorage.hasSavedGame();
     final themeName = await AppStorage.readThemeName();
     if (!mounted) return;
@@ -64,6 +73,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _accessPin = pin;
       _best = best;
+      _blockBlastBest = blockBest;
+      _waterSortLevel = waterLevel;
+      _minesweeperBest = mineBest;
       _hasSavedGame = savedGame;
       _theme = currentBoardTheme.value;
     });
@@ -102,6 +114,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         .then((_) => _refresh());
   }
 
+  Future<void> _openBlockBlast() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const BlockBlastScreen()),
+    );
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _openWaterSort() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const WaterSortScreen()),
+    );
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _openMinesweeper() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const MinesweeperScreen()),
+    );
+    if (mounted) await _refresh();
+  }
+
+  /// Formats a best time in seconds as MM:SS, or a dash when unset.
+  String _bestTimeLabel(int seconds) {
+    if (seconds <= 0) return '--:--';
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final rest = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$rest';
+  }
+
   Future<void> _share() async {
     await SharePlus.instance.share(
       ShareParams(
@@ -121,8 +162,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final visibleThemes =
-        boardThemes.where((t) => _matches(t.name)).toList(growable: false);
+        boardThemes.where((theme) => _matches(theme.name)).toList(growable: false);
     final showTips = _matches('game tips rules help');
+    final cards = _buildCards();
 
     return Scaffold(
       backgroundColor: _theme.pageBackground,
@@ -136,16 +178,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const SizedBox(height: 18),
             _buildBestScoreCard(),
             const SizedBox(height: 18),
+            _buildSectionTitle('Arcade games'),
+            const SizedBox(height: 10),
+            if (cards.isEmpty) _buildNoResults() else _buildGrid(cards),
+            const SizedBox(height: 18),
             _buildThemeSection(visibleThemes),
             const SizedBox(height: 18),
-            _buildPlayButton(),
-            const SizedBox(height: 12),
             _buildShareButton(),
             if (showTips) ...<Widget>[
               const SizedBox(height: 18),
               _buildTipsEntry(),
             ],
-            if (visibleThemes.isEmpty && !showTips) _buildNoResults(),
           ],
         ),
       ),
@@ -162,7 +205,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       enableSuggestions: false,
       enableIMEPersonalizedLearning: false,
       decoration: InputDecoration(
-        hintText: 'Search themes & tips',
+        hintText: 'Search games, themes & tips',
         prefixIcon: const Icon(Icons.search_rounded),
         filled: true,
         fillColor: _theme.isDark
@@ -181,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          '2048 Classic',
+          'Arcade Hub',
           style: TextStyle(
             fontSize: 30,
             fontWeight: FontWeight.w900,
@@ -190,13 +233,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 4),
         Text(
-          'Swipe, merge and chase the highest tile.',
+          'Four offline games. Tap a card to play.',
           style: TextStyle(
             fontSize: 14,
             color: _theme.onSurface.withValues(alpha: 0.8),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w800,
+        color: _theme.onSurface,
+      ),
     );
   }
 
@@ -238,18 +292,162 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  List<Widget> _buildCards() {
+    final cards = <Widget>[];
+
+    if (_matches('2048 classic numbers merge swipe tiles')) {
+      cards.add(_gameCard(
+        title: '2048 Classic',
+        subtitle:
+            _hasSavedGame ? 'Resume your saved board' : 'Swipe and merge tiles',
+        icon: Icons.grid_4x4_rounded,
+        gradient: const <Color>[Color(0xFFF2B179), Color(0xFFF65E3B)],
+        statLabel: 'Best',
+        statValue: '$_best',
+        onTap: () => _openGame(quickSwitch: false),
+      ));
+    }
+
+    if (_matches('block blast blocks puzzle grid combo')) {
+      cards.add(_gameCard(
+        title: 'Block Blast',
+        subtitle: 'Drop blocks and clear lines',
+        icon: Icons.apps_rounded,
+        gradient: const <Color>[Color(0xFF4FC3F7), Color(0xFF3D5AFE)],
+        statLabel: 'Best',
+        statValue: '$_blockBlastBest',
+        onTap: _openBlockBlast,
+      ));
+    }
+
+    if (_matches('water sort colour colors tube liquid pour puzzle')) {
+      cards.add(_gameCard(
+        title: 'Water Sort',
+        subtitle: 'Pour and sort the colours',
+        icon: Icons.water_drop_rounded,
+        gradient: const <Color>[Color(0xFF9575CD), Color(0xFF00ACC1)],
+        statLabel: 'Level',
+        statValue: '$_waterSortLevel',
+        onTap: _openWaterSort,
+      ));
+    }
+
+    if (_matches('mine minesweeper flags field grid bombsweeper')) {
+      cards.add(_gameCard(
+        title: 'Minesweeper',
+        subtitle: 'Clear the field, avoid the mines',
+        icon: Icons.flag_rounded,
+        gradient: const <Color>[Color(0xFF26C6DA), Color(0xFF3949AB)],
+        statLabel: 'Best',
+        statValue: _bestTimeLabel(_minesweeperBest),
+        onTap: _openMinesweeper,
+      ));
+    }
+
+    return cards;
+  }
+
+  Widget _buildGrid(List<Widget> cards) {
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 14,
+      mainAxisSpacing: 14,
+      childAspectRatio: 0.82,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: cards,
+    );
+  }
+
+  Widget _gameCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required List<Color> gradient,
+    required String statLabel,
+    required String statValue,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: gradient,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 26),
+                ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$statLabel: $statValue',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildThemeSection(List<BoardTheme> visibleThemes) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Board theme',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: _theme.onSurface,
-          ),
-        ),
+        _buildSectionTitle('Board theme'),
         const SizedBox(height: 10),
         Wrap(
           spacing: 10,
@@ -269,26 +467,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }).toList(),
         ),
       ],
-    );
-  }
-
-  Widget _buildPlayButton() {
-    return SizedBox(
-      height: 58,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: _theme.accent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        onPressed: () => _openGame(quickSwitch: false),
-        icon: Icon(_hasSavedGame ? Icons.play_arrow_rounded : Icons.sports_esports_rounded),
-        label: Text(
-          _hasSavedGame ? 'Resume game' : 'Play 2048',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-      ),
     );
   }
 

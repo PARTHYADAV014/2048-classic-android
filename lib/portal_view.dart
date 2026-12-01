@@ -7,7 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
-import 'game_board_screen.dart';
+import 'games/quick_switch_launcher.dart';
 import 'quick_switch_settings.dart';
 import 'storage/portal_prefs.dart';
 import 'system_guard.dart';
@@ -272,7 +272,7 @@ class _PortalViewState extends State<PortalView> with WidgetsBindingObserver {
     if (!mounted) return;
     await Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => const GameBoardScreen(isAlibiMode: true),
+        builder: (_) => buildQuickSwitchScreen(_prefs.quickSwitchGame),
       ),
       (route) => false,
     );

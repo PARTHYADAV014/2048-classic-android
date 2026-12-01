@@ -17,6 +17,7 @@ class PortalPrefs {
     this.focusLossEnabled = true,
     this.backButtonLockEnabled = false,
     this.clearCacheOnSwitch = false,
+    this.quickSwitchGame = gameClassic,
   });
 
   static const String _kAutoLock = 'autoLockSeconds';
@@ -30,6 +31,21 @@ class PortalPrefs {
   static const String _kFocusLoss = 'focusLossEnabled';
   static const String _kBackLock = 'backButtonLockEnabled';
   static const String _kClearCache = 'clearCacheOnSwitch';
+  static const String _kQuickSwitchGame = 'quickSwitchGame';
+
+  /// Allowed values for [quickSwitchGame].
+  static const String gameClassic = '2048';
+  static const String gameBlockBlast = 'block_blast';
+  static const String gameWaterSort = 'water_sort';
+  static const String gameMinesweeper = 'minesweeper';
+  static const String gameRandom = 'random';
+  static const List<String> quickSwitchGameOptions = <String>[
+    gameClassic,
+    gameBlockBlast,
+    gameWaterSort,
+    gameMinesweeper,
+    gameRandom,
+  ];
 
   static const int defaultAutoLockSeconds = 60;
   static const double defaultShakeThreshold = 6.0;
@@ -56,6 +72,13 @@ class PortalPrefs {
   bool focusLossEnabled;
   bool backButtonLockEnabled;
   bool clearCacheOnSwitch;
+
+  /// Which game opens on the instant quick-switch exit. One of
+  /// [quickSwitchGameOptions]; falls back to [gameClassic].
+  String quickSwitchGame;
+
+  static String clampQuickSwitchGame(String? value) =>
+      quickSwitchGameOptions.contains(value) ? value! : gameClassic;
 
   static int clampAutoLock(int value) =>
       value.clamp(minAutoLockSeconds, maxAutoLockSeconds);
@@ -88,6 +111,8 @@ class PortalPrefs {
       focusLossEnabled: store.getBool(_kFocusLoss) ?? true,
       backButtonLockEnabled: store.getBool(_kBackLock) ?? false,
       clearCacheOnSwitch: store.getBool(_kClearCache) ?? false,
+      quickSwitchGame:
+          clampQuickSwitchGame(store.getString(_kQuickSwitchGame)),
     );
   }
 
@@ -105,5 +130,9 @@ class PortalPrefs {
     await store.setBool(_kFocusLoss, focusLossEnabled);
     await store.setBool(_kBackLock, backButtonLockEnabled);
     await store.setBool(_kClearCache, clearCacheOnSwitch);
+    await store.setString(
+      _kQuickSwitchGame,
+      clampQuickSwitchGame(quickSwitchGame),
+    );
   }
 }
